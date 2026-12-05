@@ -226,3 +226,12 @@ komputer lain.
 - **Tidak ada grup chat antar akun** di MVP ini.
 - Akun CONTOH memakai domain `@contoh.id` yang sengaja palsu — jangan
   dipakai untuk login, hapus saja dan ganti dengan akun asli Anda.
+
+## Hasil akhir — APK sudah ada (5 Des 2026 ~23:45 WIB)
+
+- Repo: https://github.com/Nr1414-dev/muse-holder (branch main, commit terakhir 1110bdf)
+- Workflow GitHub Actions "Build APK (debug)", run ID **47543559968** — **HIJAU** (2m36s, semua step ✓ termasuk Build debug APK dan Upload APK).
+- Perbaikan CI yang dibutuhkan sampai hijau (3 putaran): (1) hapus `android-actions/setup-android@v3` — paket `tools` sudah tidak ada di Google; (2) pakai path lengkap `sdkmanager` (`$ANDROID_HOME/cmdline-tools/latest/bin`); (3) naikkan Gradle wrapper 8.5 → 8.7 (AGP 8.5.2 butuh Gradle 8.7 minimum).
+- Build lokal di VM ini TETAP tidak bisa (Gradle butuh TCP loopback Java yang dicegat sandbox) — lihat bagian "Build lokal di VM ini".
+- **File APK final: `apk-dari-github/NR.apk`** (10 MB, SHA-256 `d6b13b869c8b0a618ee96e6567c9c0499f8f80a3c09d5a6411fe61b51546d48c`, terverifikasi sebagai Android package). Nama file sesuai permintaan Hadi: "NR" saja — hanya hasil download yang di-rename, isi app tidak diubah.
+- Cara install: kirim file `NR.apk` ke HP, buka file-nya, izinkan "Install dari sumber tidak dikenal" kalau diminta, install.

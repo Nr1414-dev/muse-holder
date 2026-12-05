@@ -27,6 +27,7 @@ jobs:
         # Google, sehingga step-nya gagal. Instal langsung paket yang
         # dibutuhkan proyek (compileSdk 34, AGP 8.5.2 -> build-tools 34.0.0).
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           echo "ANDROID_HOME=$ANDROID_HOME"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"

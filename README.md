@@ -1,0 +1,228 @@
+# Muse Holder — MVP
+
+Aplikasi Android sederhana untuk menyimpan banyak akun Muse dalam 1 aplikasi.
+Bahasa UI: Indonesia. Tema gelap, mengikuti tampilan di screenshot referensi
+(tanpa menyalin data orang lain dari screenshot itu).
+
+- **Nama app:** Muse Holder
+- **Package:** `com.museholder.app`
+- **Teknologi:** Kotlin, Gradle (Kotlin DSL), Jetpack Compose + Material3
+- **minSdk 24, targetSdk 34, compileSdk 34**
+- **Versi MVP:** 1.0.0-mvp (versionCode 1)
+
+## Fitur MVP — hanya ini
+
+1. **List akun, maks 10 akun.** Tampil "X/10 akun" di atas list.
+2. **Tambah Akun:** dialog isi Nama tampilan + Email. Disimpan lokal.
+   Saat pertama dibuka, list berisi **2 akun CONTOH** yang jelas ditandai
+   `CONTOH` dan bisa dihapus:
+   - Muse Utama — muse.utama@contoh.id
+   - Muse Kedua — muse.kedua@contoh.id
+3. **Buka Akun:** membuka `WebViewActivity` ke https://muse.ai.
+   WebView memakai direktori data terpisah per akun
+   (`WebView.setDataDirectorySuffix`, API 28+) supaya sesi tiap akun
+   terisolasi. Kalau WebView gagal / login ditolak Muse, tampil pesan
+   jelas di dalam app, aplikasi tidak crash.
+4. **Edit:** ubah nama / email akun yang ada.
+5. **Hapus:** ada konfirmasi dulu, lalu akun + datanya dihapus.
+6. **Refresh:** memuat ulang dari penyimpanan dan memperbarui waktu
+   "terakhir" semua akun ke waktu sekarang. Ini **hanya penanda lokal** —
+   MVP tidak mengecek status login / kuota asli ke muse.ai.
+7. **Penyimpanan lokal persisten:** **DataStore Preferences + satu string
+   JSON** (bukan Room). Alasan pilihan ini:
+   - data kecil (maks 10 akun, hanya nama + email + waktu),
+   - tidak butuh query rumit / relasi / migrasi skema,
+   - tidak butuh annotation processing tambahan (KSP/Room), jadi build
+     lebih ringan dan kecil kemungkinan gagal di GitHub Actions.
+   Kalau nanti akun bertambah banyak atau butuh pencarian/filter, baru
+   pindah ke Room.
+8. **Jumlah pesan menunggu:** ditampilkan sebagai placeholder jujur
+   (`— pesan menunggu (belum didukung di MVP)`). MVP **tidak** membaca
+   notifikasi Muse.
+
+**Privasi:** semua data akun hanya tersimpan di HP. Aplikasi ini tidak
+mengirim data akun ke server mana pun, dan tidak ada analytics / pelacakan.
+
+## Yang BUKAN MVP / rencana berikutnya
+
+- Scraping kuota / sisa limit akun.
+- Notifikasi "pesan menunggu agent" yang asli.
+- Import Cookie / auto-login.
+- Sinkronisasi antar perangkat / backup cloud.
+- Grup chat antar akun (mode Paralel / Tinjauan / Estafet) — itu ada di
+  aplikasi multi-agent yang Hadi pakai, bukan di MVP ini.
+
+## Struktur proyek
+
+```
+muse-holder-mvp/
+├── settings.gradle.kts
+├── build.gradle.kts            # plugin AGP 8.5.2 / Kotlin 2.0.20
+├── gradle.properties
+├── gradlew / gradlew.bat
+├── gradle/wrapper/             # gradle-wrapper.jar + .properties (Gradle 8.5)
+├── .github/workflows/build-apk.yml
+├── README.md
+└── app/
+    ├── build.gradle.kts        # Compose BOM 2024.09.00, DataStore, serialization
+    ├── proguard-rules.pro
+    └── src/main/
+        ├── AndroidManifest.xml # MainActivity (launcher) + WebViewActivity
+        ├── java/com/museholder/app/
+        │   ├── MainActivity.kt          # UI utama Compose
+        │   ├── model/Account.kt         # data class akun (@Serializable)
+        │   ├── data/AccountRepository.kt# DataStore JSON + seed contoh + CRUD
+        │   └── ui/
+        │       ├── AccountViewModel.kt  # StateFlow list akun
+        │       └── WebViewActivity.kt   # WebView muse.ai per akun
+        └── res/values/                 # themes, colors, strings
+```
+
+## Cara build
+
+### Opsi A — via GitHub Actions (cara yang direkomendasikan, karena mesin ini tidak punya Android SDK)
+
+1. Buat repo GitHub baru (misal `muse-holder-mvp`), push seluruh isi folder ini.
+2. Buka tab **Actions** di repo — workflow `Build APK (debug)` jalan otomatis
+   setiap push ke `main` (atau jalankan manual via **Run workflow**).
+3. Setelah selesai, unduh artifact **`muse-holder-debug-apk`** — di dalamnya ada
+   `app-debug.apk`.
+4. Kirim APK ke HP (misal lewat chat / Drive), buka file-nya di HP, izinkan
+   "Install dari sumber tidak dikenal" kalau diminta, lalu install.
+
+> Catatan jujur (diperbarui 5 Des 2026 23:09 WIB): **APK tetap belum
+> berhasil di-build, termasuk setelah retry.** Toolchain-nya sekarang SUDAH
+> terpasang di VM ini (JDK 17 Temurin di `~/jdk`, Android SDK di
+> `~/Android/Sdk`, Gradle 8.5 di `~/gradle`), tapi build Gradle gagal karena
+> sandbox memblokir koneksi TCP loopback dari proses Java — detail lengkap
+> di bagian "Build lokal di VM ini" di bawah, termasuk retry 23:09 WIB
+> setelah Hadi membuka Muse (blokir TIDAK terangkat). Jadi build pertama
+> tetap harus lewat GitHub Actions seperti di atas (atau Android Studio di
+> komputer yang sudah terpasang SDK). Jangan menganggap APK sudah ada
+> sebelum workflow GitHub Actions itu hijau.
+
+### Opsi B — lokal di Android Studio
+
+1. Buka folder ini di Android Studio (Hedgehog atau lebih baru).
+2. Biarkan Gradle sync selesai (butuh internet untuk mengunduh dependency).
+3. Jalankan **Run ▶** ke emulator / HP, atau **Build → Build App Bundle(s) /
+   APK(s) → Build APK(s)** untuk APK debug.
+
+### Opsi C — lokal via command line (butuh JDK 17 + Android SDK)
+
+```bash
+export ANDROID_HOME=$HOME/Android/Sdk   # sesuaikan dengan lokasi SDK Anda
+./gradlew assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Build lokal di VM ini (percobaan 5 Des 2026 — GAGAL, blocker lingkungan)
+
+Percobaan build langsung di VM ini sudah dilakukan (bukan cuma via GitHub
+Actions), dan **APK tetap belum berhasil di-build**. Ini catatannya supaya
+tidak ada yang mengulang langkah yang sama tanpa tahu penyebabnya.
+
+**Toolchain yang berhasil dipasang (persisten di home, tetap ada):**
+- JDK 17 Temurin 17.0.21.1 — `~/jdk/jdk-17.0.21.1+2`
+  (`apt-get update` macet >7 menit di mirror, dibatalkan; JDK dipasang
+  lewat tarball Adoptium langsung).
+- Android SDK — `~/Android/Sdk`: `cmdline-tools/latest`, `platform-tools`
+  37.0.3, `platforms;android-34` (ext7 r03), `build-tools;34.0.0`,
+  file lisensi `licenses/android-sdk-license` sudah ditulis.
+  `sdkmanager` sendiri TIDAK bisa dipakai di VM ini: gagal fetch repository
+  (`NoSuchElementException` di `HttpURLConnection.doTunneling0` — JVM tidak
+  bisa melewati proxy egress), jadi paket SDK diunduh manual via `curl`
+  dari `dl.google.com` dan di-unzip ke tempatnya.
+- Gradle 8.5 — `~/gradle/gradle-8.5` (diunduh via `curl` dari
+  `services.gradle.org`, bukan lewat wrapper, supaya tidak tergantung
+  download jaringan oleh Java).
+
+**Percobaan build (keduanya gagal di langkah yang sama):**
+1. `./gradlew assembleDebug` (mode daemon) — gagal dalam ~6 detik:
+   `DaemonConnectionException: Could not receive a message from the daemon`,
+   penyebab `IllegalArgumentException: Unexpected type tag 109 found`.
+2. `gradle assembleDebug --no-daemon --max-workers=1` — gagal sama persis
+   (Gradle 8.5 tetap men-fork "single-use daemon"; port berbeda, error sama).
+
+**Penyebab (terbukti, bukan dugaan):** Gradle butuh komunikasi TCP loopback
+(127.0.0.1) antara client JVM dan daemon JVM. Di VM ini, koneksi TCP dari
+proses Java **dicegat oleh sandbox**: program Java yang membuka socket ke
+127.0.0.1 menerima balasan teks `muse: Other TCP connections is turned off
+for this assistant. To allow it, ask the user to open Muse` — huruf
+pertamanya `m` (byte 109), persis "type tag 109" di error Gradle. Tes
+kontrol: koneksi TCP loopback Python→Python antar proses berbeda **berhasil
+normal**, dan byte biner (termasuk 0x6D) sampai utuh — jadi loopback-nya
+sehat, yang diblokir khusus koneksi TCP dari proses Java. Log daemon
+membuktikan daemon-nya sendiri hidup dan mendengarkan dengan normal, tapi
+client tidak pernah tersambung (tidak ada satu pun koneksi masuk di log
+daemon).
+
+**Artinya:** build Gradle **tidak bisa jalan di VM ini** selama blokir TCP
+untuk proses Java itu aktif, apa pun pengaturan heap/worker-nya (RAM juga
+sempit: ~479 MB tersedia saat percobaan). Ini bukan masalah kode, versi
+AGP, atau `build.gradle.kts` — proyeknya tidak diubah selama percobaan.
+
+**Yang masih bisa dilakukan:**
+- Build lewat **GitHub Actions** (Opsi A di atas) — itu jalur yang jalan.
+- Atau: pesan dari sandbox itu sendiri menyarankan "ask the user to open
+  Muse" untuk mengizinkan koneksi TCP — kalau Hadi membuka Muse dan
+  mengizinkannya, ada kemungkinan blokir ini terangkat dan build lokal bisa
+  dicoba lagi. Belum diuji.
+
+### Retry 5 Des 2026 23:09 WIB — GAGAL, blokir TIDAK terangkat
+
+Hadi menjawab "Ya" dan membuka aplikasi Muse di HP, lalu build dicoba
+lagi sekali dari proyek ini. Toolchain diverifikasi masih lengkap
+(JDK 17.0.21.1, SDK android-34 + build-tools 34.0.0, Gradle 8.5).
+
+- `./gradlew assembleDebug --no-daemon --max-workers=1` — gagal dalam
+  ~1,5 detik, bahkan sebelum daemon: wrapper mencoba mengunduh
+  `gradle-8.5-bin.zip` dan kena `javax.net.ssl.SSLException: Unsupported or
+  unrecognized SSL message` (koneksi HTTPS dari proses Java juga dicegat
+  dan dibalas bukan-TLS). Distribusi wrapper memang belum ter-cache di
+  `~/.gradle/wrapper/dists/`.
+- `gradle assembleDebug --no-daemon --max-workers=1` (binari Gradle 8.5
+  yang sudah terpasang di `~/gradle/gradle-8.5`, tanpa wrapper) — gagal
+  dalam ~7,7 detik dengan error **yang sama persis seperti sebelumnya**:
+  `DaemonConnectionException: Could not receive a message from the daemon`,
+  `Caused by: java.lang.IllegalArgumentException: Unexpected type tag 109
+  found`, `Could not read message from '/127.0.0.1:45505'`.
+
+**Kesimpulan retry:** membuka aplikasi Muse di HP **tidak mengangkat
+blokir TCP untuk proses Java di VM ini**. Error daemon loopback-nya identik,
+jadi tidak ada gunanya mengulang build lokal lagi sampai ada perubahan
+infrastruktur/sandbox yang nyata. Tidak ada file
+`app/build/outputs/apk/debug/app-debug.apk` di disk. Jalur yang tersisa
+untuk mendapatkan APK: **GitHub Actions** (Opsi A) atau Android Studio di
+komputer lain.
+
+## Cara pakai (di HP)
+
+1. Buka **Muse Holder**.
+2. Dua akun CONTOH tampil di list — hapus keduanya kalau sudah tidak perlu
+   (ketuk **Hapus** → konfirmasi).
+3. Ketuk **+ Tambah Akun**, isi Nama tampilan (misal "Muse Utama") dan Email,
+   ketuk **Simpan**. Maksimal 10 akun.
+4. Ketuk **Buka** di kartu akun → WebView membuka https://muse.ai.
+   Login manual di dalam WebView seperti di browser biasa.
+5. **Edit** untuk mengubah nama/email, **Hapus** untuk menghapus akun,
+   **Refresh** untuk memperbarui waktu "terakhir" di kartu.
+
+## Batasan yang diketahui (MVP)
+
+- **Isolasi WebView per proses:** `WebView.setDataDirectorySuffix()` hanya
+  boleh dipanggil sekali per proses dengan suffix yang sama. Kalau di satu
+  kali jalan aplikasi Anda membuka akun A lalu akun B, pemanggilan kedua
+  akan ditangkap (`IllegalStateException`) dan WebView tetap dibuka dengan
+  suffix pertama — aplikasi tidak crash, tapi isolasi penuh paling andal
+  kalau aplikasi ditutup total sebelum membuka akun lain. Ini batasan
+  Android WebView, bukan bug yang disembunyikan.
+- **Login di WebView bisa ditolak Muse.** Kalau itu terjadi, MVP menampilkan
+  pesan kesalahan yang jelas dan tombol "Coba lagi" / "Kembali". Tidak ada
+  fallback import Cookie di MVP (itu rencana berikutnya).
+- **Status "Aktif" di kartu adalah penanda lokal**, bukan hasil pengecekan
+  ke server Muse. Sama untuk waktu "terakhir" — diperbarui saat akun dibuka
+  atau saat Refresh ditekan.
+- **Tidak ada grup chat antar akun** di MVP ini.
+- Akun CONTOH memakai domain `@contoh.id` yang sengaja palsu — jangan
+  dipakai untuk login, hapus saja dan ganti dengan akun asli Anda.

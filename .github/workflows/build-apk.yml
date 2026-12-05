@@ -20,7 +20,16 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        # Runner ubuntu-latest sudah membawa Android SDK terpasang
+        # (/usr/local/lib/android/sdk). Jangan pakai
+        # android-actions/setup-android@v3: action itu menjalankan
+        # `sdkmanager tools` dan paket `tools` sudah tidak ada lagi di
+        # Google, sehingga step-nya gagal. Instal langsung paket yang
+        # dibutuhkan proyek (compileSdk 34, AGP 8.5.2 -> build-tools 34.0.0).
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
